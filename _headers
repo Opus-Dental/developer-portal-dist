@@ -1,0 +1,7 @@
+# Response headers for Cloudflare Pages: keep the portal out of search engines
+# and stop other sites from embedding it.
+/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

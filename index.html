@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en" class="wa-theme-default">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Opus Dental API</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+  <!-- Web Awesome, the component library used by the Opus admin portal. Version pinned. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@awesome.me/webawesome@3.14.0/dist-cdn/styles/themes/default.css">
+  <script type="module">
+    // Lucide outline icons, the same style as the admin portal. Version pinned.
+    import { registerIconLibrary } from 'https://cdn.jsdelivr.net/npm/@awesome.me/webawesome@3.14.0/dist-cdn/webawesome.js';
+    registerIconLibrary('default', {
+      resolver: name => `https://cdn.jsdelivr.net/npm/lucide-static@0.555.0/icons/${name}.svg`,
+      mutator: svg => svg.setAttribute('stroke-width', '1.75'),
+    });
+  </script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@awesome.me/webawesome@3.14.0/dist-cdn/webawesome.loader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.2.0/lib/marked.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/umd/index.min.js"></script>
+
+  <style>
+    /* ---------- Opus tokens ---------- */
+    :root {
+      color-scheme: light;
+      /* Interactive blue, as in the admin portal */
+      --wa-color-brand-95: #eef1fd;
+      --wa-color-brand-90: #dfe5fb;
+      --wa-color-brand-80: #bfcaf6;
+      --wa-color-brand-70: #9eaff1;
+      --wa-color-brand-60: #7b8fea;
+      --wa-color-brand-50: #4a5fdc;
+      --wa-color-brand-40: #3a4cc0;
+      --wa-color-brand-30: #2d3b96;
+      --wa-color-brand-20: #1f2a6b;
+      --wa-color-brand-10: #141b45;
+      --wa-color-brand-05: #0c1029;
+      --wa-color-brand: #4a5fdc;
+      --wa-color-brand-on: #ffffff;
+
+      --wa-font-family-body: 'Inter', system-ui, sans-serif;
+      --wa-font-family-heading: 'Inter', system-ui, sans-serif;
+      --wa-font-family-code: 'JetBrains Mono', ui-monospace, monospace;
+
+      /* Opus brand pink (wordmark and Help Center accents) */
+      --opus-pink: #e33d7e;
+      --opus-pink-tint: #fce6ef;
+      --opus-pink-deep: #9d1f52;
+
+      --text: #111827;
+      --text-quiet: #6b7280;
+      --line: #e5e7eb;
+      --surface: #ffffff;
+      --surface-sunken: #f9fafb;
+      --sidebar-w: 232px;
+      --topbar-h: 57px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    /* "hidden" must always win, even over elements that set their own display (like .login). */
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: var(--wa-font-family-body);
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text);
+      background: var(--surface);
+      -webkit-font-smoothing: antialiased;
+    }
+    :not(:defined) { visibility: hidden; }
+
+    /* ---------- Layout ---------- */
+    .layout { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; }
+
+    .sidebar {
+      position: sticky; top: 0; height: 100vh;
+      display: flex; flex-direction: column;
+      background: var(--surface-sunken);
+      border-right: 1px solid var(--line);
+    }
+    .brand {
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 16px 16px 14px; border-bottom: 1px solid var(--line);
+      text-decoration: none;
+    }
+    .wordmark { font-size: 20px; letter-spacing: 0.02em; color: var(--opus-pink); line-height: 1.1; }
+    .wordmark b { font-weight: 700; }
+    .wordmark span { font-weight: 300; }
+    .brand-sub { font-size: 13px; color: var(--text-quiet); }
+
+    .nav { flex: 1; overflow-y: auto; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+    .nav a {
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 10px; border-radius: 8px;
+      color: #374151; text-decoration: none; font-size: 15px;
+    }
+    .nav a wa-icon { font-size: 16px; color: #6b7280; width: 18px; }
+    .nav a:hover { background: #f0f1f4; }
+    .nav a.active { background: var(--wa-color-brand-90); color: var(--wa-color-brand-40); font-weight: 500; }
+    .nav a.active wa-icon { color: var(--wa-color-brand-40); }
+    .nav hr { border: 0; border-top: 1px solid var(--line); margin: 8px 4px; }
+    .sidebar-foot {
+      padding: 12px 16px; border-top: 1px solid var(--line);
+      font-size: 13px; color: var(--text-quiet); display: flex; align-items: center; gap: 8px;
+    }
+
+    .main { min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      position: sticky; top: 0; z-index: 10; height: var(--topbar-h);
+      display: flex; align-items: center; gap: 12px;
+      padding: 0 24px; background: rgba(255,255,255,0.95);
+      border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
+    }
+    .spacer { flex: 1; }
+    body.locked .layout { display: none; }
+    .login { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--surface-sunken); }
+    .login-card {
+      width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 16px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 32px;
+      box-shadow: 0 10px 30px rgba(17,24,39,0.06);
+    }
+    .login-card h1 { font-size: 22px; margin: 4px 0 0; }
+    .login-lead { margin: -8px 0 4px; color: #4b5563; font-size: 14px; }
+    .login-help { margin: 0; font-size: 13px; color: var(--text-quiet); text-align: center; }
+    .login-help a { color: var(--wa-color-brand-50); text-decoration: none; }
+    .user-btn {
+      display: flex; align-items: center; gap: 4px; padding: 2px; border: 0; background: none;
+      cursor: pointer; border-radius: 999px; color: var(--text-quiet);
+    }
+    .user-btn:focus-visible { outline: 2px solid var(--wa-color-brand-50); outline-offset: 2px; }
+    #user-avatar { --size: 32px; background-color: var(--wa-color-brand-50); color: #fff; font-size: 13px; font-weight: 600; }
+    .user-info { padding: 8px 14px 6px; max-width: 280px; }
+    .user-label { font-size: 12px; color: var(--text-quiet); }
+    .user-email { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #version wa-dropdown-item:not(.current) wa-icon[slot="icon"] { visibility: hidden; }
+    #version span[slot="details"] { font-size: 12px; color: var(--text-quiet); }
+    .menu-btn { display: none; }
+
+    .search { position: relative; width: 320px; }
+    .search wa-input { width: 100%; }
+    .results {
+      position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(17,24,39,0.12); padding: 6px; display: none; max-height: 70vh; overflow-y: auto;
+    }
+    .results.open { display: block; }
+    .results a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+    .results a:hover, .results a.focus { background: var(--wa-color-brand-95); }
+    .results .r-page { font-size: 12px; color: var(--text-quiet); }
+    .results .r-title { font-weight: 500; font-size: 14px; }
+    .results .r-snip { font-size: 13px; color: var(--text-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .results .empty { padding: 10px; color: var(--text-quiet); font-size: 14px; }
+
+    .content { padding: 40px 40px 80px; }
+    .page { max-width: 780px; }
+    .page.wide { max-width: 1200px; }
+
+    /* ---------- Page header (as in the admin portal) ---------- */
+    .page-head h1 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .page-head .lead { color: #4b5563; margin: 0 0 28px; font-size: 16px; }
+
+    /* ---------- Prose ---------- */
+    .prose h2, .prose h3, .prose wa-details { scroll-margin-top: calc(var(--topbar-h) + 16px); }
+    .prose h2 { font-size: 20px; font-weight: 600; margin: 36px 0 10px; }
+    .prose h3 { font-size: 16px; font-weight: 600; margin: 24px 0 6px; }
+    .prose p, .prose ul, .prose ol { margin: 0 0 14px; }
+    .prose li { margin: 4px 0; }
+    .prose a { color: var(--wa-color-brand-50); text-decoration: none; }
+    .prose a:hover { text-decoration: underline; }
+    .prose code {
+      font-family: var(--wa-font-family-code); font-size: 0.86em;
+      background: #f3f4f6; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px;
+    }
+    .prose pre {
+      background: #111827; color: #e5e7eb; border-radius: 10px; padding: 16px 18px;
+      overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 0 0 18px;
+    }
+    .prose pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+    .prose table { width: 100%; border-collapse: collapse; margin: 0 0 18px; font-size: 14px; }
+    .prose th, .prose td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    .prose th { color: var(--text-quiet); font-weight: 500; font-size: 13px; }
+    .prose wa-callout { margin: 0 0 24px; }
+    .prose wa-callout p:last-child { margin-bottom: 0; }
+
+    /* Section labels and accordions (FAQ), like the admin portal's Advisor list */
+    .section-label {
+      font-size: 12px !important; font-weight: 600 !important; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--text-quiet); margin: 32px 0 10px !important;
+    }
+    .qa { display: flex; flex-direction: column; gap: 8px; }
+    .qa wa-details { --spacing: 14px 16px; }
+    .qa wa-details::part(base) { border-radius: 10px; border-color: var(--line); }
+    .qa wa-details::part(summary) { font-weight: 500; }
+    .qa wa-details p:last-child, .qa wa-details ul:last-child { margin-bottom: 0; }
+    .faq-tools { display: flex; flex-direction: column; gap: 12px; margin: 0 0 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--line); background: var(--surface); color: #374151;
+    }
+    .chip:hover { border-color: var(--wa-color-brand-80); }
+    .chip.on { background: var(--wa-color-brand-90); border-color: var(--wa-color-brand-80); color: var(--wa-color-brand-40); font-weight: 500; }
+    .faq-count { font-size: 13px; color: var(--text-quiet); margin: 16px 0 0; }
+    .q { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 500; }
+    .q-topic { display: block; width: 100%; font-size: 12px; font-weight: 400; color: var(--text-quiet); }
+    .answer-meta { margin-top: 14px; font-size: 13px; color: var(--text-quiet); }
+    .prose wa-callout.ask { margin: 32px 0 0; }
+    .ask .ask-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+    /* ---------- Home cards (as in the Help Center) ---------- */
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin: 8px 0 36px; }
+    .card {
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 22px; border: 1px solid var(--line); border-radius: 12px;
+      text-decoration: none; color: var(--text); background: var(--surface);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .card:hover { border-color: var(--wa-color-brand-80); box-shadow: 0 4px 16px rgba(17,24,39,0.06); }
+    .prose a.card, .prose a.card:hover { text-decoration: none; }
+    .card .tile {
+      width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
+      background: var(--opus-pink-tint); color: var(--opus-pink-deep); font-size: 20px;
+    }
+    .card .c-title { font-weight: 600; font-size: 16px; color: var(--text); }
+    .card .c-desc { color: var(--text-quiet); font-size: 14px; line-height: 1.5; flex: 1; }
+    .card .c-more { color: var(--wa-color-brand-50); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+
+    /* ---------- API reference (Swagger UI inside the shell) ---------- */
+    .ref-actions { display: flex; gap: 8px; margin: -12px 0 20px; flex-wrap: wrap; }
+    #swagger .swagger-ui { font-family: var(--wa-font-family-body); color: var(--text); }
+    #swagger .swagger-ui .wrapper { padding: 0; max-width: none; }
+    #swagger .swagger-ui .information-container,
+    #swagger .swagger-ui .scheme-container { display: none; }
+    #swagger .swagger-ui .opblock-tag { font-family: var(--wa-font-family-body); font-size: 17px; font-weight: 600; border-bottom-color: var(--line); }
+    #swagger .swagger-ui .opblock { border-radius: 10px; box-shadow: none; }
+    #swagger .swagger-ui .opblock .opblock-summary-method { border-radius: 6px; font-family: var(--wa-font-family-body); }
+    #swagger .swagger-ui .opblock .opblock-summary-path { font-family: var(--wa-font-family-code); font-size: 14px; }
+    #swagger .swagger-ui .opblock-description-wrapper p,
+    #swagger .swagger-ui .opblock .opblock-section-header h4,
+    #swagger .swagger-ui table thead tr th,
+    #swagger .swagger-ui .parameter__name,
+    #swagger .swagger-ui .response-col_status { font-family: var(--wa-font-family-body); }
+    #swagger .swagger-ui .model-box, #swagger .swagger-ui section.models { border-radius: 10px; }
+
+    .loading { color: var(--text-quiet); }
+
+    /* ---------- Small screens ---------- */
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .sidebar {
+        position: fixed; z-index: 30; left: 0; top: 0; width: 260px;
+        transform: translateX(-100%); transition: transform .2s;
+      }
+      body.nav-open .sidebar { transform: none; box-shadow: 0 0 40px rgba(0,0,0,0.15); }
+      .menu-btn { display: inline-flex; }
+      .search { width: auto; flex: 1; min-width: 0; }
+      .contact-btn { display: none; }
+      .spacer { display: none; }
+      .topbar { padding: 0 16px; }
+      .content { padding: 28px 16px 60px; }
+      .page-head h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body class="locked">
+  <!-- Sign-in screen. Shown when the site is built with scripts/build-site.mjs. -->
+  <div class="login" id="login" hidden>
+    <form class="login-card" id="login-form" novalidate>
+      <span class="wordmark"><b>OPUS</b><span>DENTAL</span></span>
+      <h1>API documentation</h1>
+      <p class="login-lead">Sign in with the email address and password you received from Opus Dental.</p>
+      <wa-input id="login-email" type="email" label="Email" autocomplete="username" required></wa-input>
+      <wa-input id="login-password" type="password" label="Password" autocomplete="current-password" password-toggle required></wa-input>
+      <wa-callout variant="danger" id="login-error" hidden>
+        <wa-icon slot="icon" name="circle-alert"></wa-icon><span id="login-error-text"></span>
+      </wa-callout>
+      <wa-button type="submit" variant="brand" id="login-btn">Sign in</wa-button>
+      <p class="login-help">Need access? <a id="login-contact">Contact us</a></p>
+    </form>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#/">
+        <span class="wordmark"><b>OPUS</b><span>DENTAL</span></span>
+        <span class="brand-sub">API documentation</span>
+      </a>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot"><wa-icon name="info"></wa-icon> <span id="foot-version">Opus API v1</span></div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <wa-button class="menu-btn" appearance="plain" size="s" id="menu-btn" aria-label="Menu">
+          <wa-icon name="menu"></wa-icon>
+        </wa-button>
+        <wa-dropdown id="version">
+          <wa-button slot="trigger" appearance="outlined" size="s" with-caret>
+            <span id="version-label">API v1</span>
+          </wa-button>
+          <wa-dropdown-item value="v1" href="#/">
+            <wa-icon slot="icon" name="check"></wa-icon>API v1<span slot="details">Current</span>
+          </wa-dropdown-item>
+          <wa-dropdown-item value="v2" href="#/v2">
+            <wa-icon slot="icon" name="check"></wa-icon>API v2<span slot="details">In development</span>
+          </wa-dropdown-item>
+        </wa-dropdown>
+        <div class="spacer"></div>
+        <div class="search">
+          <wa-input id="search" placeholder="Search the documentation" size="s" with-clear autocomplete="off">
+            <wa-icon slot="start" name="search"></wa-icon>
+          </wa-input>
+          <div class="results" id="results" role="listbox"></div>
+        </div>
+        <wa-button class="contact-btn" size="s" appearance="outlined" href="mailto:sam.heyman@opusdental.com">Contact us</wa-button>
+        <!-- Signed-in user. Shown only when the site is protected (see README). -->
+        <wa-dropdown id="user-menu" placement="bottom-end" hidden>
+          <button slot="trigger" class="user-btn" aria-label="Account">
+            <wa-avatar id="user-avatar" label="Account"></wa-avatar>
+            <wa-icon name="chevron-down"></wa-icon>
+          </button>
+          <div class="user-info">
+            <div class="user-label">Signed in as</div>
+            <div class="user-email" id="user-email"></div>
+          </div>
+          <wa-divider></wa-divider>
+          <wa-dropdown-item value="signout">
+            <wa-icon slot="icon" name="log-out"></wa-icon>Sign out
+          </wa-dropdown-item>
+        </wa-dropdown>
+      </header>
+
+      <main class="content">
+        <article class="page" id="page"><p class="loading">Loading…</p></article>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Site map: add a page here and a Markdown file in docs/ ----------
+    const PAGES = [
+      { id: 'home', title: 'Home', icon: 'house', file: 'docs/home.md' },
+      { id: 'getting-started', title: 'Getting started', icon: 'rocket', file: 'docs/getting-started.md',
+        desc: 'Get sandbox access, make your first request and go live with a clinic.' },
+      { id: 'authentication', title: 'Authentication', icon: 'key-round', file: 'docs/authentication.md',
+        desc: 'How to authenticate your requests in v1, and what is planned for v2.' },
+      { id: 'faq', title: 'FAQ', icon: 'circle-question-mark', file: 'docs/faq.md',
+        desc: 'Answers to the questions partners ask most.' },
+      { divider: true },
+      { id: 'reference', title: 'API reference', icon: 'code',
+        desc: 'Every endpoint, with its request and response formats.' },
+      { id: 'changelog', title: 'Changelog', icon: 'history', file: 'docs/changelog.md',
+        desc: 'What has changed, and what is coming.' },
+
+      // API v2 pages
+      { id: 'v2', version: 'v2', title: 'Overview', icon: 'house', file: 'docs/v2/overview.md' },
+    ];
+    PAGES.forEach(p => { if (!p.divider && !p.version) p.version = 'v1'; });
+    const VERSIONS = { v1: { label: 'API v1', home: '' }, v2: { label: 'API v2', home: 'v2' } };
+    const pages = PAGES.filter(p => !p.divider);
+    const byId = Object.fromEntries(pages.map(p => [p.id, p]));
+    const mdCache = {};
+
+    const $ = s => document.querySelector(s);
+    const slug = s => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    // ---------- Sidebar and version switcher ----------
+    let shownVersion = null;
+    function showVersion(v) {
+      if (v === shownVersion) return;
+      shownVersion = v;
+      $('#nav').innerHTML = PAGES
+        .filter((p, i) => p.divider ? PAGES[i - 1]?.version === v && PAGES[i + 1]?.version === v : p.version === v)
+        .map(p => p.divider ? '<hr>' :
+          `<a href="#/${p.id === 'home' ? '' : p.id}" data-id="${p.id}"><wa-icon name="${p.icon}"></wa-icon>${p.title}</a>`)
+        .join('');
+      $('#version-label').textContent = VERSIONS[v].label;
+      $('#foot-version').textContent = `Opus ${VERSIONS[v].label}`;
+      document.querySelectorAll('#version wa-dropdown-item').forEach(item => item.classList.toggle('current', item.getAttribute('value') === v));
+    }
+    $('#menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+
+    function parseRoute() {
+      const parts = location.hash.replace(/^#\/?/, '').split('/');
+      const id = byId[parts[0]] ? parts[0] : 'home';
+      return { id, anchor: parts[1] || '' };
+    }
+
+    // Content: from the decrypted bundle on the published site, from the plain files in preview.
+    let bundle = null;
+    async function getFile(path) {
+      if (bundle) return path in bundle ? bundle[path] : null;
+      const res = await fetch(path);
+      return res.ok ? res.text() : null;
+    }
+
+    async function loadMd(file) {
+      if (!(file in mdCache)) {
+        mdCache[file] = (await getFile(file)) ?? `# Not found\n\nThe page \`${file}\` could not be loaded.`;
+      }
+      return mdCache[file];
+    }
+
+    // Links: Markdown files become routes, external links open in a new tab.
+    function fixLinks(root) {
+      root.querySelectorAll('a[href]').forEach(a => {
+        const href = a.getAttribute('href');
+        const md = href.match(/^(?:\.\.\/|\.\/|docs\/|faq\/)*([\w-]+)\.md(?:#(.*))?$/);
+        if (md) {
+          const id = md[1] === 'home' || md[1] === 'README' ? '' : md[1];
+          a.setAttribute('href', byId[id] || !id ? `#/${id}${md[2] ? '/' + md[2] : ''}` : `#/faq/${id}`);
+        } else if (/^(?:\.\.\/)?reference\.html$/.test(href)) {
+          a.setAttribute('href', '#/reference');
+        } else if (/^https?:/.test(href)) {
+          a.target = '_blank'; a.rel = 'noopener';
+        }
+      });
+    }
+
+    // ---------- Turn rendered Markdown into Opus-styled content ----------
+    function enhance(root, pageId) {
+      // Page header: the first H1 and the paragraph after it.
+      const h1 = root.querySelector('h1');
+      const head = document.createElement('header');
+      head.className = 'page-head';
+      if (h1) {
+        head.appendChild(h1);
+        const next = root.firstElementChild;
+        if (next && next.tagName === 'P') { next.className = 'lead'; head.appendChild(next); }
+      }
+
+      // Heading anchors
+      root.querySelectorAll('h2, h3').forEach(h => { h.id = slug(h.textContent); });
+
+      fixLinks(root);
+
+      // Blockquotes become callouts. "Notice" is a warning.
+      root.querySelectorAll('blockquote').forEach(q => {
+        const warn = /^\s*(notice|warning|important)\b/i.test(q.textContent);
+        const c = document.createElement('wa-callout');
+        c.setAttribute('variant', warn ? 'warning' : 'brand');
+        c.innerHTML = `<wa-icon slot="icon" name="${warn ? 'triangle-alert' : 'info'}"></wa-icon>${q.innerHTML}`;
+        q.replaceWith(c);
+      });
+
+      root.prepend(head);
+
+      // Home: cards for each section, after the header and notice.
+      if (pageId === 'home') {
+        const cards = document.createElement('div');
+        cards.className = 'cards';
+        cards.innerHTML = pages.filter(p => p.id !== 'home' && p.version === 'v1').map(p => `
+          <a class="card" href="#/${p.id}">
+            <span class="tile"><wa-icon name="${p.icon}"></wa-icon></span>
+            <span class="c-title">${p.title}</span>
+            <span class="c-desc">${p.desc || ''}</span>
+            <span class="c-more">Open <wa-icon name="arrow-right"></wa-icon></span>
+          </a>`).join('');
+        const callout = root.querySelector('wa-callout');
+        (callout || head).after(cards);
+      }
+    }
+
+    // ---------- API reference ----------
+    let swaggerLoaded = null;
+    function loadSwagger() {
+      if (!swaggerLoaded) {
+        swaggerLoaded = new Promise((resolve, reject) => {
+          const css = document.createElement('link');
+          css.rel = 'stylesheet';
+          css.href = 'https://unpkg.com/swagger-ui-dist@5.32.6/swagger-ui.css';
+          document.head.appendChild(css);
+          const js = document.createElement('script');
+          js.src = 'https://unpkg.com/swagger-ui-dist@5.32.6/swagger-ui-bundle.js';
+          js.onload = resolve; js.onerror = reject;
+          document.head.appendChild(js);
+        });
+      }
+      return swaggerLoaded;
+    }
+
+    async function renderReference(page) {
+      page.classList.add('wide');
+      page.innerHTML = `
+        <header class="page-head">
+          <h1>API reference</h1>
+          <p class="lead">Every endpoint in Opus API v1, with its parameters, request bodies and responses.
+          Send your API key in the <code>apiKey</code> header on every request.</p>
+        </header>
+        <div class="ref-actions">
+          <wa-button size="s" appearance="outlined" id="spec-download" download="opus-api-v1-openapi.json">
+            <wa-icon slot="start" name="download"></wa-icon>Download OpenAPI spec
+          </wa-button>
+          <wa-button size="s" appearance="plain" href="#/authentication">
+            <wa-icon slot="start" name="key-round"></wa-icon>Authentication
+          </wa-button>
+        </div>
+        <div id="swagger"><p class="loading">Loading the reference…</p></div>`;
+      try {
+        const [text] = await Promise.all([getFile('openapi.json'), loadSwagger()]);
+        if (!text) throw new Error('missing spec');
+        const download = document.getElementById('spec-download');
+        download.setAttribute('href', URL.createObjectURL(new Blob([text], { type: 'application/json' })));
+        SwaggerUIBundle({
+          spec: JSON.parse(text),
+          domNode: document.getElementById('swagger'),
+          supportedSubmitMethods: [],   // read-only: "Try it out" is switched off
+          docExpansion: 'none',
+          defaultModelsExpandDepth: -1,
+          deepLinking: false,
+        });
+      } catch {
+        document.getElementById('swagger').innerHTML = '<p>The reference could not be loaded. Please reload the page.</p>';
+      }
+    }
+
+    // ---------- Router ----------
+    let ready = false;
+    async function render() {
+      if (!ready) return;
+      const { id, anchor } = parseRoute();
+      const meta = byId[id];
+      document.body.classList.remove('nav-open');
+      showVersion(meta.version);
+      document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.id === id));
+      document.title = id === 'home' ? 'Opus Dental API' : `${meta.title} · Opus Dental ${VERSIONS[meta.version].label}`;
+
+      const page = $('#page');
+      page.className = 'page';
+      if (id === 'reference') { await renderReference(page); window.scrollTo(0, 0); return; }
+      if (id === 'faq') { await renderFaq(page, anchor); return; }
+
+      const md = await loadMd(meta.file);
+      const tmp = document.createElement('div');
+      tmp.className = 'prose';
+      tmp.innerHTML = marked.parse(md);
+      enhance(tmp, id);
+      page.replaceChildren(tmp);
+
+      if (anchor) {
+        const target = document.getElementById(anchor);
+        if (target) {
+          if (target.tagName === 'WA-DETAILS') target.open = true;
+          target.scrollIntoView({ block: 'start' });
+          return;
+        }
+      }
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', render);
+
+    // ---------- FAQ data (built from docs/faq/ by scripts/build_faq.py) ----------
+    let faqData = null;
+    async function loadFaq() {
+      if (!faqData) {
+        const text = await getFile('faq.json');
+        faqData = text ? JSON.parse(text) : { topics: [], synonyms: [], entries: [] };
+      }
+      return faqData;
+    }
+
+    // ---------- Search engine, shared by the top search box and the FAQ page ----------
+    // MiniSearch tolerates typos ("helth"), matches word starts ("resched") and ranks
+    // question titles and keywords above answer text.
+    const STOPWORDS = new Set(('a an and are be can do does for how i if in is it me my of on or ' +
+      'the there to we what when where which who why with you your').split(' '));
+    const plain = md => md
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/[`*_>#]/g, '')
+      .replace(/\s+/g, ' ').trim();
+    const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    let engine = null;
+    async function getEngine() {
+      if (engine) return engine;
+      const ms = new MiniSearch({
+        fields: ['title', 'keywords', 'text'],
+        storeFields: ['kind', 'title', 'pageId', 'pageTitle', 'anchor', 'text'],
+        processTerm: t => { t = t.toLowerCase(); return STOPWORDS.has(t) ? null : t; },
+        searchOptions: { boost: { title: 3, keywords: 2 }, fuzzy: 0.2, prefix: true },
+      });
+      const docs = [];
+      // Guides, one document per section
+      for (const p of pages.filter(p => p.file && p.id !== 'faq')) {
+        const md = await loadMd(p.file);
+        let title = p.title, anchor = '', buf = [];
+        const flush = () => {
+          docs.push({ id: `g:${p.id}:${docs.length}`, kind: 'guide', title, pageId: p.id, pageTitle: p.version === 'v1' ? p.title : `${VERSIONS[p.version].label} · ${p.title}`, anchor, text: plain(buf.join('\n')) });
+          buf = [];
+        };
+        md.split('\n').forEach(line => {
+          const m = line.match(/^(#{1,3})\s+(.*)$/);
+          if (m) { flush(); title = m[2]; anchor = m[1].length > 1 ? slug(m[2]) : ''; }
+          else buf.push(line);
+        });
+        flush();
+      }
+      // FAQ, one document per question
+      const faq = await loadFaq();
+      faq.entries.forEach(e => docs.push({
+        id: `f:${e.id}`, kind: 'faq', title: e.question, keywords: e.keywords.join(' '),
+        pageId: 'faq', pageTitle: `FAQ · ${e.topic}`, anchor: e.id, text: plain(e.answer),
+      }));
+      ms.addAll(docs.filter(d => d.text || d.kind === 'faq'));
+      engine = { ms, synonyms: faq.synonyms };
+      return engine;
+    }
+
+    // Find matches for a query. All words must match if possible; otherwise any word.
+    // Synonyms (docs/faq/synonyms.txt) add the other words of a group with a lower weight.
+    function find({ ms, synonyms }, query, filter) {
+      const opts = filter ? { filter } : {};
+      let hits = ms.search(query, { ...opts, combineWith: 'AND' });
+      if (!hits.length) hits = ms.search(query, { ...opts, combineWith: 'OR' });
+      const lower = query.toLowerCase();
+      const extra = synonyms
+        .filter(group => group.some(w => new RegExp(`(^|[^\\p{L}\\p{N}])${escRe(w.toLowerCase())}`, 'u').test(lower)))
+        .flat();
+      if (extra.length) {
+        const merged = new Map(hits.map(h => [h.id, { ...h }]));
+        ms.search(extra.join(' '), { ...opts, combineWith: 'OR' }).forEach(h => {
+          if (merged.has(h.id)) merged.get(h.id).score += h.score * 0.5;
+          else merged.set(h.id, { ...h, score: h.score * 0.5 });
+        });
+        hits = [...merged.values()].sort((a, b) => b.score - a.score);
+      }
+      return hits;
+    }
+
+    // ---------- FAQ page ----------
+    const CONTACT = 'sam.heyman@opusdental.com';
+    const fmtDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const askLink = q => `mailto:${CONTACT}?subject=${encodeURIComponent('Opus API question')}` +
+      (q ? `&body=${encodeURIComponent(`My question: ${q}\n\n`)}` : '');
+
+    async function renderFaq(page, anchor) {
+      const [md, data, eng] = await Promise.all([loadMd('docs/faq.md'), loadFaq(), getEngine()]);
+      const byEntry = Object.fromEntries(data.entries.map(e => [e.id, e]));
+      const prose = document.createElement('div');
+      prose.className = 'prose';
+      prose.innerHTML = marked.parse(md);
+      enhance(prose, 'faq');
+
+      const tools = document.createElement('div');
+      tools.className = 'faq-tools';
+      tools.innerHTML = `
+        <wa-input id="faq-q" placeholder="Search ${data.entries.length} questions" with-clear autocomplete="off">
+          <wa-icon slot="start" name="search"></wa-icon>
+        </wa-input>
+        <div class="chips">
+          <button class="chip on" data-topic="">All topics</button>
+          ${data.topics.filter(t => data.entries.some(e => e.topic === t))
+            .map(t => `<button class="chip" data-topic="${esc(t)}">${esc(t)}</button>`).join('')}
+        </div>
+        <p class="faq-count" id="faq-count"></p>`;
+      const list = document.createElement('div');
+      const ask = document.createElement('wa-callout');
+      ask.className = 'ask';
+      ask.setAttribute('variant', 'brand');
+      prose.append(tools, list, ask);
+      page.replaceChildren(prose);
+
+      let query = '', topic = '';
+      const entryHtml = (e, showTopic) => `
+        <wa-details id="${e.id}">
+          <span slot="summary" class="q">
+            ${showTopic ? `<span class="q-topic">${esc(e.topic)}</span>` : ''}
+            <span>${esc(e.question).replace(/`([^`]+)`/g, '<code>$1</code>')}</span>
+            ${e.status === 'Known issue' ? '<wa-badge variant="warning" appearance="filled-outlined">Known issue</wa-badge>' : ''}
+          </span>
+          ${marked.parse(e.answer)}
+          <div class="answer-meta">Updated ${fmtDate(e.updated)} · <a href="#/faq/${e.id}">Link to this answer</a></div>
+        </wa-details>`;
+
+      function draw() {
+        const inTopic = e => !topic || e.topic === topic;
+        let html, count;
+        if (query.trim().length >= 2) {
+          const hits = find(eng, query, r => r.kind === 'faq')
+            .map(h => byEntry[h.anchor]).filter(e => e && inTopic(e));
+          count = hits.length;
+          html = hits.length ? `<div class="qa">${hits.map(e => entryHtml(e, true)).join('')}</div>` : '';
+          $('#faq-count').textContent = count
+            ? `${count} ${count === 1 ? 'answer' : 'answers'} for "${query.trim()}"`
+            : `No answers for "${query.trim()}" yet.`;
+        } else {
+          const shown = data.entries.filter(inTopic);
+          count = shown.length;
+          html = data.topics.map(t => {
+            const items = shown.filter(e => e.topic === t);
+            return items.length ? `<h2 class="section-label">${esc(t)}</h2><div class="qa">${items.map(e => entryHtml(e, false)).join('')}</div>` : '';
+          }).join('');
+          $('#faq-count').textContent = '';
+        }
+        list.innerHTML = html;
+        fixLinks(list);
+        ask.innerHTML = `
+          <wa-icon slot="icon" name="message-circle-question"></wa-icon>
+          <div class="ask-row">
+            <span>${count ? 'Didn’t find your answer?' : 'We don’t have an answer for this yet.'} Ask us, and we’ll add the answer to the FAQ.</span>
+            <wa-button size="s" variant="brand" href="${askLink(query.trim())}">Ask a question</wa-button>
+          </div>`;
+      }
+
+      let timer;
+      const input = tools.querySelector('#faq-q');
+      input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { query = input.value || ''; draw(); }, 120); });
+      input.addEventListener('wa-clear', () => { query = ''; draw(); });
+      tools.querySelector('.chips').addEventListener('click', e => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        topic = chip.dataset.topic;
+        tools.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === chip));
+        draw();
+      });
+      draw();
+
+      const target = anchor && document.getElementById(anchor);
+      if (target) { target.open = true; target.scrollIntoView({ block: 'start' }); }
+      else window.scrollTo(0, 0);
+    }
+
+    // ---------- Top search box ----------
+    const results = $('#results');
+    let focusIdx = -1;
+    async function runSearch(q) {
+      q = q.trim();
+      if (q.length < 2) { results.classList.remove('open'); return; }
+      const hits = find(await getEngine(), q).slice(0, 8);
+      focusIdx = -1;
+      results.innerHTML = hits.length ? hits.map(h => {
+        const first = q.toLowerCase().split(/\s+/)[0];
+        const i = Math.max(0, h.text.toLowerCase().indexOf(first));
+        const snip = h.text.slice(Math.max(0, i - 30), i + 90);
+        const href = h.kind === 'faq' ? `#/faq/${h.anchor}` : `#/${h.pageId === 'home' ? '' : h.pageId}${h.anchor ? '/' + h.anchor : ''}`;
+        return `<a href="${href}">
+          <div class="r-page">${esc(h.pageTitle)}</div>
+          <div class="r-title">${esc(h.title)}</div>
+          ${snip ? `<div class="r-snip">${i > 30 ? '…' : ''}${esc(snip)}…</div>` : ''}
+        </a>`;
+      }).join('') : `<div class="empty">No results. <a href="${askLink(q)}">Ask us</a></div>`;
+      results.classList.add('open');
+    }
+
+    const search = $('#search');
+    search.addEventListener('input', () => runSearch(search.value || ''));
+    search.addEventListener('wa-clear', () => results.classList.remove('open'));
+    search.addEventListener('keydown', e => {
+      const links = [...results.querySelectorAll('a')];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        focusIdx = Math.max(0, Math.min(links.length - 1, focusIdx + (e.key === 'ArrowDown' ? 1 : -1)));
+        links.forEach((l, i) => l.classList.toggle('focus', i === focusIdx));
+      } else if (e.key === 'Enter' && links.length) {
+        location.hash = links[Math.max(focusIdx, 0)].getAttribute('href');
+        results.classList.remove('open'); search.value = '';
+      } else if (e.key === 'Escape') {
+        results.classList.remove('open');
+      }
+    });
+    results.addEventListener('click', e => { if (e.target.closest('a')) { results.classList.remove('open'); search.value = ''; } });
+    document.addEventListener('click', e => { if (!e.target.closest('.search')) results.classList.remove('open'); });
+
+    // ---------- Sign-in ----------
+    // The published site (built by scripts/build-site.mjs) holds only encrypted content.
+    // A valid email and password unlock the content key for that person; without them there
+    // is nothing readable to fetch. In preview (no content.enc.json) the site opens directly.
+    const SESSION = 'opus-portal-session';
+    const te = new TextEncoder();
+    const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const toB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+    const toHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+
+    async function unlockKey(enc, email, password) {
+      const id = toHex(await crypto.subtle.digest('SHA-256', te.encode('opus-portal:' + email.trim().toLowerCase())));
+      const slot = enc.slots[id];
+      if (!slot) return null;
+      const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
+      const wrapping = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: fromB64(slot.salt), iterations: enc.iterations, hash: 'SHA-256' },
+        base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      try {
+        return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(slot.iv) }, wrapping, fromB64(slot.key));
+      } catch { return null; }   // wrong password
+    }
+
+    async function openContent(enc, rawKey) {
+      const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt']);
+      const zipped = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(enc.iv) }, key, fromB64(enc.data));
+      const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return JSON.parse(await new Response(stream).text());
+    }
+
+    function showUser(email) {
+      const parts = email.split('@')[0].replace(/[._-]+/g, ' ').trim().split(/\s+/);
+      const initials = (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+      $('#user-avatar').setAttribute('initials', initials);
+      $('#user-avatar').setAttribute('label', email);
+      $('#user-email').textContent = email;
+      $('#user-menu').hidden = false;
+    }
+
+    function enter(email) {
+      if (email) showUser(email);
+      document.body.classList.remove('locked');
+      $('#login').hidden = true;
+      ready = true;
+      render();
+    }
+
+    $('#user-menu').addEventListener('wa-select', e => {
+      if (e.detail.item.getAttribute('value') !== 'signout') return;
+      try { sessionStorage.removeItem(SESSION); } catch {}
+      location.hash = '';
+      location.reload();
+    });
+
+    async function start() {
+      $('#login-contact').href = `mailto:${CONTACT}?subject=${encodeURIComponent('Access to the Opus API documentation')}`;
+      let enc = null;
+      try {
+        const res = await fetch('content.enc.json', { cache: 'no-cache' });
+        if (res.ok) enc = await res.json();
+      } catch {}
+      if (!enc) { enter(null); return; }   // preview: plain files, no sign-in
+
+      // Still signed in from earlier in this tab?
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(SESSION) || 'null');
+        if (saved && saved.built === enc.built) {
+          bundle = await openContent(enc, fromB64(saved.key));
+          enter(saved.email);
+          return;
+        }
+      } catch {}
+
+      $('#login').hidden = false;
+      const form = $('#login-form'), btn = $('#login-btn'), err = $('#login-error');
+      const showError = msg => { $('#login-error-text').textContent = msg; err.hidden = false; };
+
+      // Sign-in needs the browser's built-in encryption, which only works over https
+      // (or on localhost) and in an up-to-date browser. Say so instead of failing silently.
+      if (!window.crypto?.subtle) {
+        showError('The documentation must be opened over a secure (https://) address. Check the link, or contact us.');
+      } else if (typeof DecompressionStream === 'undefined') {
+        showError('Your browser is too old to open the documentation. Please update it, or use a current version of Chrome, Edge, Firefox or Safari.');
+      }
+
+      let busy = false;
+      async function signIn() {
+        if (busy) return;
+        const email = $('#login-email').value || '', password = $('#login-password').value || '';
+        err.hidden = true;
+        if (!email.trim() || !password) { showError('Enter your email address and password.'); return; }
+        busy = true;
+        btn.loading = true;
+        try {
+          const rawKey = await unlockKey(enc, email, password);
+          if (!rawKey) { showError('The email address or password is incorrect.'); return; }
+          bundle = await openContent(enc, rawKey);
+          try { sessionStorage.setItem(SESSION, JSON.stringify({ email: email.trim(), key: toB64(rawKey), built: enc.built })); } catch {}
+          enter(email.trim());
+        } catch (e) {
+          console.error('Sign-in failed:', e);
+          showError(`Something went wrong while signing in (${e?.message || e}). Please reload the page and try again.`);
+        } finally {
+          busy = false;
+          btn.loading = false;
+        }
+      }
+
+      // Sign in on the button, on Enter in either field, and on a normal form submit,
+      // so it works the same in every browser.
+      form.addEventListener('submit', e => { e.preventDefault(); signIn(); });
+      btn.addEventListener('click', e => { e.preventDefault(); signIn(); });
+      ['#login-email', '#login-password'].forEach(sel =>
+        $(sel).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); signIn(); } }));
+      $('#login-email').focus();
+    }
+
+    start();
+  </script>
+</body>
+</html>
