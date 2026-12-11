@@ -214,22 +214,12 @@
     .ask .ask-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
     /* ---------- Home cards (as in the Help Center) ---------- */
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin: 8px 0 36px; }
-    .card {
-      display: flex; flex-direction: column; gap: 10px;
-      padding: 22px; border: 1px solid var(--line); border-radius: 12px;
-      text-decoration: none; color: var(--text); background: var(--surface);
-      transition: border-color .15s, box-shadow .15s;
-    }
-    .card:hover { border-color: var(--wa-color-brand-80); box-shadow: 0 4px 16px rgba(17,24,39,0.06); }
-    .prose a.card, .prose a.card:hover { text-decoration: none; }
-    .card .tile {
-      width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
-      background: var(--opus-pink-tint); color: var(--opus-pink-deep); font-size: 20px;
-    }
-    .card .c-title { font-weight: 600; font-size: 16px; color: var(--text); }
-    .card .c-desc { color: var(--text-quiet); font-size: 14px; line-height: 1.5; flex: 1; }
-    .card .c-more { color: var(--wa-color-brand-50); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+    .news { margin-top: 32px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 12px; }
+    .news-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .news-head .section-label { margin: 0 0 6px !important; }
+    .news-head a { font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+    .news-title { font-weight: 600; margin-bottom: 8px; }
+    .news ul:last-child, .news p:last-child { margin-bottom: 0; }
 
     /* ---------- API reference (Swagger UI inside the shell) ---------- */
     .ref-actions { display: flex; gap: 8px; margin: -12px 0 20px; flex-wrap: wrap; }
@@ -307,7 +297,7 @@
           <wa-dropdown-item value="v1" href="#/">
             <wa-icon slot="icon" name="check"></wa-icon>API v1<span slot="details">Current</span>
           </wa-dropdown-item>
-          <wa-dropdown-item value="v2" href="#/v2">
+          <wa-dropdown-item value="v2" href="#/v2" disabled>
             <wa-icon slot="icon" name="check"></wa-icon>API v2<span slot="details">In development</span>
           </wa-dropdown-item>
         </wa-dropdown>
@@ -452,20 +442,27 @@
 
       root.prepend(head);
 
-      // Home: cards for each section, after the header and notice.
-      if (pageId === 'home') {
-        const cards = document.createElement('div');
-        cards.className = 'cards';
-        cards.innerHTML = pages.filter(p => p.id !== 'home' && p.version === 'v1').map(p => `
-          <a class="card" href="#/${p.id}">
-            <span class="tile"><wa-icon name="${p.icon}"></wa-icon></span>
-            <span class="c-title">${p.title}</span>
-            <span class="c-desc">${p.desc || ''}</span>
-            <span class="c-more">Open <wa-icon name="arrow-right"></wa-icon></span>
-          </a>`).join('');
-        const callout = root.querySelector('wa-callout');
-        (callout || head).after(cards);
-      }
+    }
+
+    // Home: show the latest changelog entry, so the home page says what has changed recently
+    // instead of repeating the navigation.
+    async function addWhatsNew(root) {
+      const md = await loadMd('docs/changelog.md');
+      const sections = md.split(/^## /m).slice(1)
+        .filter(s => !/^upcoming\b/i.test(s.trim()));
+      if (!sections.length) return;
+      const [title, ...body] = sections[0].split('\n');
+      const card = document.createElement('section');
+      card.className = 'news';
+      card.innerHTML = `
+        <div class="news-head">
+          <h2 class="section-label">What's new</h2>
+          <a href="#/changelog">Full changelog <wa-icon name="arrow-right"></wa-icon></a>
+        </div>
+        <div class="news-title">${esc(title.trim())}</div>
+        ${marked.parse(body.join('\n').replace(/^### .*$/gm, ''))}`;
+      fixLinks(card);
+      root.appendChild(card);
     }
 
     // ---------- API reference ----------
@@ -542,6 +539,7 @@
       tmp.className = 'prose';
       tmp.innerHTML = marked.parse(md);
       enhance(tmp, id);
+      if (id === 'home') await addWhatsNew(tmp);
       page.replaceChildren(tmp);
 
       if (anchor) {
@@ -677,7 +675,7 @@
             ${e.status === 'Known issue' ? '<wa-badge variant="warning" appearance="filled-outlined">Known issue</wa-badge>' : ''}
           </span>
           ${marked.parse(e.answer)}
-          <div class="answer-meta">Updated ${fmtDate(e.updated)} · <a href="#/faq/${e.id}">Link to this answer</a></div>
+          <!-- <div class="answer-meta">Updated ${fmtDate(e.updated)} · <a href="#/faq/${e.id}">Link to this answer</a></div> -->
         </wa-details>`;
 
       function draw() {
