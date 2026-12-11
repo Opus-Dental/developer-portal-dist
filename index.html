@@ -197,7 +197,7 @@
     .qa wa-details { --spacing: 14px 16px; }
     .qa wa-details::part(base) { border-radius: 10px; border-color: var(--line); }
     .qa wa-details::part(summary) { font-weight: 500; }
-    .qa wa-details p:last-child, .qa wa-details ul:last-child { margin-bottom: 0; }
+    /* .qa wa-details p:last-child, .qa wa-details ul:last-child { margin-bottom: 0; } */
     .faq-tools { display: flex; flex-direction: column; gap: 12px; margin: 0 0 8px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
@@ -777,10 +777,21 @@
     const toB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
     const toHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 
+    // Tries the person's own entry first, then the entry shared by their whole email domain
+    // (a *@domain line in the access list), if there is one.
     async function unlockKey(enc, email, password) {
-      const id = toHex(await crypto.subtle.digest('SHA-256', te.encode('opus-portal:' + email.trim().toLowerCase())));
-      const slot = enc.slots[id];
-      if (!slot) return null;
+      const address = email.trim().toLowerCase();
+      const at = address.lastIndexOf('@');
+      const names = at > 0 ? [address, address.slice(at)] : [address];
+      for (const name of names) {
+        const id = toHex(await crypto.subtle.digest('SHA-256', te.encode('opus-portal:' + name)));
+        const rawKey = enc.slots[id] && await unlockSlot(enc, enc.slots[id], password);
+        if (rawKey) return rawKey;
+      }
+      return null;
+    }
+
+    async function unlockSlot(enc, slot, password) {
       const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
       const wrapping = await crypto.subtle.deriveKey(
         { name: 'PBKDF2', salt: fromB64(slot.salt), iterations: enc.iterations, hash: 'SHA-256' },
