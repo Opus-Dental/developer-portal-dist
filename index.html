@@ -162,8 +162,9 @@
     .page.wide { max-width: 1200px; }
 
     /* ---------- Page header (as in the admin portal) ---------- */
-    .page-head h1 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.01em; }
-    .page-head .lead { color: #4b5563; margin: 0 0 28px; font-size: 16px; }
+    .page-head { margin-bottom: 44px; }
+    .page-head h1 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 0 0 20px; letter-spacing: -0.01em; }
+    .page-head .lead { color: #4b5563; margin: 0; font-size: 16px; }
 
     /* ---------- Prose ---------- */
     .prose h2, .prose h3, .prose wa-details { scroll-margin-top: calc(var(--topbar-h) + 16px); }
@@ -214,6 +215,23 @@
     .ask .ask-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
     /* ---------- Home cards (as in the Help Center) ---------- */
+    .home-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+    .home-card {
+      display: flex; align-items: flex-start; gap: 16px; padding: 20px 22px;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+      color: var(--text) !important; text-decoration: none !important;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .home-card:hover, .home-card:focus-visible { border-color: var(--wa-color-brand-70); box-shadow: 0 2px 10px rgba(74, 95, 220, .12); }
+    .home-card-icon {
+      flex: none; width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center;
+      background: var(--wa-color-brand-95); color: var(--wa-color-brand-50); font-size: 26px;
+    }
+    .home-card-title { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+    .home-card-title wa-icon { font-size: 15px; color: var(--text-quiet); transition: transform .15s; }
+    .home-card:hover .home-card-title wa-icon { transform: translateX(3px); color: var(--wa-color-brand-50); }
+    .home-card-desc { font-size: 14px; line-height: 1.45; color: var(--text-quiet); }
+    @media (max-width: 640px) { .home-cards { grid-template-columns: 1fr; } }
     .news { margin-top: 32px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 12px; }
     .news-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
     .news-head .section-label { margin: 0 0 6px !important; }
@@ -337,7 +355,9 @@
     const PAGES = [
       { id: 'home', title: 'Home', icon: 'house', file: 'docs/home.md' },
       { id: 'getting-started', title: 'Getting started', icon: 'rocket', file: 'docs/getting-started.md',
-        desc: 'Get sandbox access, make your first request and go live with a clinic.' },
+        desc: 'Get a sandbox API key, make your first request and go live with a clinic.' },
+      { id: 'sandbox', title: 'Sandbox', icon: 'flask-conical', file: 'docs/sandbox.md',
+        desc: 'The two test environments, their addresses and how to get an API key.' },
       { id: 'authentication', title: 'Authentication', icon: 'key-round', file: 'docs/authentication.md',
         desc: 'How to authenticate your requests in v1, and what is planned for v2.' },
       { id: 'faq', title: 'FAQ', icon: 'circle-question-mark', file: 'docs/faq.md',
@@ -444,8 +464,33 @@
 
     }
 
-    // Home: show the latest changelog entry, so the home page says what has changed recently
-    // instead of repeating the navigation.
+    // Home: large links to the pages a new partner needs first. Titles, icons and descriptions
+    // come from PAGES, unless a description is given here.
+    const HOME_CARDS = [
+      { id: 'getting-started' },
+      { id: 'sandbox' },
+      { id: 'faq' },
+      { id: 'reference', desc: 'Browse every endpoint, or download the OpenAPI spec for your own tools.' },
+    ];
+    function addHomeCards(root) {
+      const nav = document.createElement('nav');
+      nav.className = 'home-cards';
+      nav.setAttribute('aria-label', 'Start here');
+      nav.innerHTML = HOME_CARDS.filter(c => byId[c.id]).map(c => {
+        const p = byId[c.id];
+        return `
+        <a class="home-card" href="#/${p.id}">
+          <span class="home-card-icon"><wa-icon name="${p.icon}"></wa-icon></span>
+          <span>
+            <span class="home-card-title">${esc(c.title || p.title)}<wa-icon name="arrow-right"></wa-icon></span>
+            <span class="home-card-desc">${esc(c.desc || p.desc || '')}</span>
+          </span>
+        </a>`;
+      }).join('');
+      root.appendChild(nav);
+    }
+
+    // Home: also show the latest changelog entry, so the home page says what has changed recently.
     async function addWhatsNew(root) {
       const md = await loadMd('docs/changelog.md');
       const sections = md.split(/^## /m).slice(1)
@@ -489,7 +534,7 @@
         <header class="page-head">
           <h1>API reference</h1>
           <p class="lead">Every endpoint in Opus API v1, with its parameters, request bodies and responses.
-          Send your API key in the <code>apiKey</code> header on every request.</p>
+          Send your API key in the <code>api_key</code> header on every request.</p>
         </header>
         <div class="ref-actions">
           <wa-button size="s" appearance="outlined" id="spec-download" download="opus-api-v1-openapi.json">
@@ -539,7 +584,7 @@
       tmp.className = 'prose';
       tmp.innerHTML = marked.parse(md);
       enhance(tmp, id);
-      if (id === 'home') await addWhatsNew(tmp);
+      if (id === 'home') { addHomeCards(tmp); await addWhatsNew(tmp); }
       page.replaceChildren(tmp);
 
       if (anchor) {
